@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Konarak F&B — Checklist (Public / Admin)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#1E3A8A;--accent:#0a8a28;--muted:#6b7280;--bg:#f4f7ff}
+*{box-sizing:border-box}
+body{font-family:'Inter',system-ui,Segoe UI,Roboto,Arial,sans-serif;margin:0;background:var(--bg);color:#0b1220}
+.header{background:linear-gradient(90deg,var(--blue),#2a4f9e);color:#fff;padding:14px 16px;text-align:center;font-weight:700}
+.container{max-width:980px;margin:14px auto;padding:12px}
+.card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 6px 24px rgba(10,20,40,0.06)}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.controls select,.controls input,.controls textarea{padding:10px;border-radius:8px;border:1px solid #e6eefc}
+.section-title{background:var(--blue);color:#fff;padding:8px 12px;border-radius:8px;margin-top:12px;font-weight:700}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.item{display:flex;align-items:center;justify-content:space-between;padding:10px;border-radius:8px;background:linear-gradient(#fff,#fbfdff);border:1px solid #eef4ff}
+.item .text{flex:1;padding-right:12px;font-weight:600}
+.pills{display:flex;gap:8px}
+.pill{padding:8px 12px;border-radius:999px;font-weight:700;border:1px solid transparent;cursor:pointer}
+.pill.yes{background:#e8f7ee;color:var(--accent);border-color:#c7ebd1}
+.pill.no{background:#fff0f2;color:#b91c1c;border-color:#f7c6ca}
+.pill.na{background:#f3f4f6;color:#374151;border-color:#e9edf2}
+.pill.disabled{opacity:0.6;pointer-events:none}
+.summary{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.kpi{background:#fff;padding:10px;border-radius:8px;box-shadow:0 6px 16px rgba(10,20,40,0.04);flex:1;text-align:center}
+.kpi h4{margin:0;font-size:13px;color:var(--muted)}
+.kpi p{margin:6px 0 0;font-size:18px;font-weight:800}
+.row{display:flex;gap:10px;align-items:center}
+.buttons{display:flex;gap:10px;margin-top:12px}
+.btn{padding:10px 14px;border-radius:8px;border:none;font-weight:700;cursor:pointer}
+.btn.primary{background:var(--blue);color:#fff}
+.btn.pdf{background:var(--accent);color:#fff}
+.btn.ghost{background:#fff;border:1px solid #e6eefc}
+.small{font-size:13px;color:var(--muted)}
+.footer{margin-top:12px;text-align:center;color:var(--muted);font-size:13px}
+.history-card{border:1px solid #eef4ff;border-radius:8px;padding:8px;background:#fff;margin-bottom:8px}
+.history-head{display:flex;justify-content:space-between;align-items:center}
+.history-details{display:none;padding:8px 0;font-size:13px}
+#savedList{max-height:360px;overflow:auto;padding-right:6px}
+#loginBox{position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:9999}
+#loginCard{background:#fff;padding:18px;border-radius:12px;width:320px;text-align:center;box-shadow:0 6px 30px rgba(0,0,0,0.3)}
+#loginCard input{width:100%;padding:10px;margin-top:10px;border-radius:8px;border:1px solid #ddd}
+#loginCard .hint{font-size:13px;color:var(--muted);margin-top:8px}
+@media(max-width:860px){.controls{flex-direction:column}.kpi{flex:1 1 45%}}
+@media(max-width:520px){.item{flex-direction:column;align-items:flex-start}.pills{width:100%;justify-content:flex-start}}
+</style>
+</head>
+<body>
+  <!-- LOGIN OVERLAY -->
+  <div id="loginBox" aria-hidden="false">
+    <div id="loginCard">
+      <h2>Konarak F&B — Login</h2>
+      <input id="pass" type="password" placeholder="Admin password" />
+      <button id="loginBtn" class="btn primary" style="width:100%;margin-top:10px">Login</button>
+      <div style="margin-top:8px">
+        <button id="guestBtn" class="btn ghost" style="width:100%">Continue as Public (Read-only)</button>
+      </div>
+      <div class="hint">Admin can edit and save. Public can only view.</div>
+    </div>
+  </div>
+
+  <div class="header">Konarak F&B — CBRE + FSSAI Checklist</div>
+  <div class="container">
+    <div class="card">
+      <div class="controls" id="controlsRow">
+        <select id="site"><option>1st Floor Cafeteria</option><option>6th Floor Cafeteria</option></select>
+        <input type="date" id="date" />
+        <input id="inspector" placeholder="Inspector name" />
+      </div>
+
+      <!-- Checklist container -->
+      <div id="checklistContainer"></div>
+
+      <div class="section-title">Remarks</div>
+      <textarea id="remarks" rows="4" style="width:100%;margin-top:8px;padding:10px;border-radius:8px;border:1px solid #e5e7eb"></textarea>
+
+      <div class="summary" id="summary"></div>
+
+      <div class="row buttons" id="adminButtons" style="margin-top:12px">
+        <button class="btn primary" id="saveBtn">Save</button>
+        <button class="btn pdf" id="pdfBtn">Download PDF</button>
+        <button class="btn ghost" id="clearBtn">Clear</button>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start">
+      <div class="card" style="flex:1;min-width:280px">
+        <div class="small">Saved Records</div>
+        <div id="savedList" style="margin-top:8px"></div>
+      </div>
+
+      <div class="card" style="width:220px;min-width:200px;align-self:flex-start">
+        <div class="small">Score</div>
+        <div id="summaryBox" style="margin-top:8px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">Konarak Hospitality • CBRE • FSSAI</div>
+
+<!-- libs -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+
+<script>
+/*
+  Admin / Public checklist app
+  - Set ADMIN_PASS below to change password
+  - Admin: full edit/save/pdf
+  - Public: read-only (controls hidden, pills disabled)
+*/
+
+const ADMIN_PASS = "Money@123"; // change as needed
+let isAdmin = false;
+
+// Full checklist data (you can expand items)
+const sections = {
+  storage: [
+    'Cold room temperature maintained between 0–5°C and recorded twice daily',
+    'Freezer temperature maintained at -18°C or below and logged twice daily',
+    'Chiller/freezer doors close properly with intact gaskets',
+    'No overloading of cold room shelves (air circulation maintained)',
+    'Food stored in food-grade containers with tight lids',
+    'All perishable items labelled with received date, prepared date & expiry',
+    'FIFO/FEFO strictly followed for all ingredients',
+    'Raw meat, poultry, seafood stored separately from ready-to-eat foods',
+    'Vegetables washed, cleaned and stored in perforated crates',
+    'Dry storage area clean, dry, pest-free and well ventilated',
+    'Dry foods stored 6 inches above floor and 18 inches away from wall',
+    'Open food packets sealed properly and labelled',
+    'Chemical/cleaning agent storage fully separated from food storage',
+    'Ice machine clean and ice scoop stored hygienically',
+    'Stock rotation, expiry and spoilage checks carried out daily'
+  ],
+  handling: [
+    'Personal hygiene observed',
+    'Proper handwashing with soap & running water before handling food',
+    'Separate color-coded cutting boards used for veg, non-veg, bakery, etc.',
+    'No cross-contamination between raw and cooked food',
+    'Thawing done in refrigerator or under running water, not at room temp',
+    'Marination stored in chiller and labelled clearly',
+    'Cooking temperatures meet FSSAI safety limits (>75°C core temp)',
+    'Hot holding maintained at >60°C',
+    'Cold holding maintained at <5°C',
+    'Cooling done in shallow pans and within 2 hours',
+    'Reheating done above 75°C only once',
+    'Food tasting log maintained and tasting done hygienically',
+    'Food preparation tables cleaned and sanitized every 4 hours',
+    'Oil quality monitored; deep-fry oil not reused beyond safe limit (TPC)',
+    'Utensils sanitized with hot water or chlorine-based sanitizer',
+    'Allergens identified, segregated and labelled properly'
+  ],
+  staff: [
+    'Staff wear clean uniforms, aprons and headgear (caps/hairnets)',
+    'Gloves used for ready-to-eat food handling and changed frequently',
+    'No staff with cold, flu, diarrhoea, cuts or infected wounds handling food',
+    'No jewellery, watches or loose accessories worn in kitchen',
+    'Staff nails are trimmed, clean and without nail polish',
+    'Hand-wash stations equipped with soap, sanitizer & disposable tissues',
+    'Staff trained in FSSAI FoSTaC/Basic Hygiene & Safety',
+    'Daily staff health check log maintained',
+    'Medical fitness certificates available and renewed yearly',
+    'Staff behaviour and discipline maintained inside kitchen'
+  ],
+  safety: [
+    'No signs of pest activity; pest traps monitored and recorded',
+    'Monthly pest control schedule followed & documentation available',
+    'Waste segregation followed (wet, dry, recyclable, hazardous)',
+    'Garbage bins foot-operated with lids and cleaned daily',
+    'Dishwashing area clean with proper 3-sink method followed',
+    'Exhaust system clean; filters washed weekly',
+    'Electric stoves functioning properly (since gas not used)',
+    'No exposed wires or overheating in induction systems',
+    'Fire extinguishers charged, accessible and serviced on time',
+    'Emergency exits unobstructed with signage illuminated',
+    'Floors non-slippery, clean and free of standing water',
+    'Drains clean and covered with metal gratings',
+    'Lighting adequate with shatterproof covers where required',
+    'First aid kit available and fully equipped',
+    'Food contact surfaces sanitized frequently',
+    'Utensils stored inverted to avoid contamination'
+  ],
+  sampling: [
+    'Daily food sample collected in sterile container',
+    'Sample labelled with date/time/dish name',
+    'Sample stored at 0–5°C for 24 hours',
+    'Food sampling log maintained'
+  ],
+  tempLogs: [
+    'Chiller temperature recorded twice daily',
+    'Freezer temperature recorded twice daily',
+    'Hot holding >60°C maintained',
+    'Cold holding <5°C maintained'
+  ],
+  electric: [
+    'Induction stoves functioning properly',
+    'No exposed wires or overheating',
+    'Cooktops cleaned after every shift',
+    'Load capacity within limit'
+  ],
+  vendor: [
+    'Timeliness of food service',
+    'Food quality consistency',
+    'Hygiene & sanitation compliance',
+    'Staff behaviour & discipline',
+    'FSSAI documentation compliance'
+  ]
+};
+
+const $ = id => document.getElementById(id);
+
+// Build checklist HTML and wire events (admin-aware)
+function buildChecklist(){
+  const container = $('checklistContainer');
+  container.innerHTML = '';
+  let globalIndex = 1;
+  for(const sec in sections){
+    const secTitle = document.createElement('div');
+    secTitle.className = 'section-title';
+    secTitle.textContent = sec.toUpperCase();
+    container.appendChild(secTitle);
+
+    const list = document.createElement('div');
+    list.className = 'list';
+
+    sections[sec].forEach(text => {
+      const row = document.createElement('div');
+      row.className = 'item';
+
+      const t = document.createElement('div');
+      t.className = 'text';
+      t.textContent = (globalIndex++) + '. ' + text;
+
+      const pills = document.createElement('div');
+      pills.className = 'pills';
+
+      ['Yes','No','N/A'].forEach(p => {
+        const btn = document.createElement('button');
+        btn.className = 'pill ' + p.toLowerCase();
+        btn.textContent = p;
+
+        // Admin: buttons clickable; Public: disabled
+        if(isAdmin){
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            setStatus(row, p);
+          });
+        } else {
+          btn.classList.add('disabled');
+          btn.disabled = true;
+        }
+        pills.appendChild(btn);
+      });
+
+      row.appendChild(t);
+      row.appendChild(pills);
+      row.dataset.status = 'Yes'; // default
+      list.appendChild(row);
+    });
+
+    container.appendChild(list);
+  }
+
+  // After inserting, update summary visuals
+  updateSummary();
+}
+
+// Set status on an item (admin only)
+function setStatus(item, status){
+  if(!isAdmin) return;
+  item.dataset.status = status;
+  const pills = item.querySelectorAll('.pill');
+  pills.forEach(p => p.style.opacity = '0.6');
+  const yes = item.querySelector('.pill.yes');
+  const no = item.querySelector('.pill.no');
+  const na = item.querySelector('.pill.na');
+  if(yes) yes.style.opacity = (status==='Yes') ? '1' : '0.6';
+  if(no) no.style.opacity = (status==='No') ? '1' : '0.6';
+  if(na) na.style.opacity = (status==='N/A') ? '1' : '0.6';
+  updateSummary();
+}
+
+// Summary computation
+function updateSummary(){
+  const counts = {Yes:0, No:0, NA:0, Total:0};
+  document.querySelectorAll('.item').forEach(it => {
+    const s = it.dataset.status || 'Yes';
+    counts.Total++;
+    if(s==='Yes') counts.Yes++;
+    else if(s==='No') counts.No++;
+    else counts.NA++;
+  });
+
+  const summary = $('summary');
+  summary.innerHTML = '';
+  summary.appendChild(makeKpi('Total', counts.Total));
+  summary.appendChild(makeKpi('Compliant', counts.Yes));
+  summary.appendChild(makeKpi('Not OK', counts.No));
+  summary.appendChild(makeKpi('N/A', counts.NA));
+
+  $('summaryBox').innerHTML = '<div class="kpi"><h4>Score</h4><p>' + (Math.round((counts.Yes/counts.Total)*100 || 0)) + '%</p></div>';
+}
+
+function makeKpi(title, value){
+  const c = document.createElement('div');
+  c.className = 'kpi';
+  c.innerHTML = '<h4>' + title + '</h4><p>' + value + '</p>';
+  return c;
+}
+
+// Collect current form data into an object
+function collect(){
+  const out = {
+    site: $('site').value,
+    date: $('date').value || new Date().toISOString().slice(0,10),
+    inspector: $('inspector').value,
+    remarks: $('remarks') ? $('remarks').value : '',
+    sections: {}
+  };
+  // gather items by section index order from DOM
+  let idx = 0;
+  for(const sec in sections){
+    out.sections[sec] = [];
+    const items = Array.from(document.querySelectorAll('#checklistContainer .list'))[Object.keys(sections).indexOf(sec)].querySelectorAll('.item');
+    items.forEach(it => {
+      out.sections[sec].push({ item: it.querySelector('.text').textContent, status: it.dataset.status || 'Yes' });
+    });
+    idx++;
+  }
+  return out;
+}
+
+// Save to localStorage
+function saveLocal(){
+  if(!isAdmin){ alert('Only admin can save.'); return; }
+  const arr = JSON.parse(localStorage.getItem('konarak_v2') || '[]');
+  const entry = collect();
+  entry.id = Date.now();
+  entry.savedTime = new Date().toLocaleString();
+  arr.unshift(entry);
+  localStorage.setItem('konarak_v2', JSON.stringify(arr));
+  renderSaved();
+  toast('Saved locally');
+}
+
+// Render saved history (viewable by everyone). Admin sees Load/Delete buttons; public sees view-only cards.
+function renderSaved(){
+  const box = $('savedList');
+  box.innerHTML = '';
+  const arr = JSON.parse(localStorage.getItem('konarak_v2') || '[]');
+  if(!arr.length){
+    box.innerHTML = '<div class="small">No saved records</div>';
+    return;
+  }
+
+  arr.forEach(r => {
+    const card = document.createElement('div');
+    card.className = 'history-card';
+
+    const head = document.createElement('div');
+    head.className = 'history-head';
+    head.innerHTML = `<div><strong>${escapeHtml(r.site||'-')}</strong><div class="small">${escapeHtml(r.date||'-')} • ${escapeHtml(r.inspector||'-')} • ${escapeHtml(r.savedTime||'-')}</div></div>`;
+
+    const actions = document.createElement('div');
+    actions.style.display = 'flex';
+    actions.style.gap = '6px';
+
+    if(isAdmin){
+      const loadBtn = document.createElement('button'); loadBtn.className = 'btn ghost'; loadBtn.textContent = 'Load';
+      loadBtn.addEventListener('click', (e) => { e.stopPropagation(); loadEntry(r.id); });
+      const delBtn = document.createElement('button'); delBtn.className = 'btn ghost'; delBtn.textContent = 'Delete';
+      delBtn.addEventListener('click', (e) => { e.stopPropagation(); deleteEntry(r.id); });
+      const pdfBtn = document.createElement('button'); pdfBtn.className = 'btn ghost'; pdfBtn.textContent = 'PDF';
+      pdfBtn.addEventListener('click', (e) => { e.stopPropagation(); generatePDF(r); });
+      actions.appendChild(loadBtn); actions.appendChild(delBtn); actions.appendChild(pdfBtn);
+    }
+    head.appendChild(actions);
+
+    const details = document.createElement('div');
+    details.className = 'history-details';
+    let html = '';
+    for(const s in r.sections){
+      html += `<div style="font-weight:700;margin-top:6px">${escapeHtml(s.toUpperCase())}</div>`;
+      r.sections[s].forEach(it => {
+        html += `<div style="margin-left:8px;margin-top:4px">${escapeHtml(it.item)} — <strong>${escapeHtml(it.status)}</strong></div>`;
+      });
+    }
+    html += `<div style="margin-top:8px"><strong>Remarks:</strong> ${escapeHtml(r.remarks||'-')}</div>`;
+    details.innerHTML = html;
+
+    card.appendChild(head);
+    card.appendChild(details);
+    card.addEventListener('click', () => {
+      details.style.display = (details.style.display === 'none' || details.style.display === '') ? 'block' : 'none';
+    });
+
+    box.appendChild(card);
+  });
+}
+
+// Load entry into the active checklist (admin only)
+function loadEntry(id){
+  if(!isAdmin){ alert('Only admin can load entries'); return; }
+  const arr = JSON.parse(localStorage.getItem('konarak_v2') || '[]');
+  const e = arr.find(x => x.id === id);
+  if(!e) { toast('Record not found'); return; }
+
+  // Set header fields
+  $('site').value = e.site || $('site').value;
+  $('date').value = e.date || $('date').value;
+  $('inspector').value = e.inspector || $('inspector').value;
+  if($('remarks')) $('remarks').value = e.remarks || '';
+
+  // Apply statuses to items in DOM (relying on order)
+  const lists = document.querySelectorAll('#checklistContainer .list');
+  for(const sIdx in Object.keys(e.sections)){
+    const secKey = Object.keys(e.sections)[sIdx];
+    const items = lists[sIdx].querySelectorAll('.item');
+    e.sections[secKey].forEach((it, idx) => {
+      const itemEl = items[idx];
+      if(!itemEl) return;
+      itemEl.dataset.status = it.status;
+      // update pill visuals
+      const yes = itemEl.querySelector('.pill.yes');
+      const no = itemEl.querySelector('.pill.no');
+      const na = itemEl.querySelector('.pill.na');
+      if(yes) yes.style.opacity = (it.status === 'Yes') ? '1' : '0.6';
+      if(no) no.style.opacity = (it.status === 'No') ? '1' : '0.6';
+      if(na) na.style.opacity = (it.status === 'N/A') ? '1' : '0.6';
+    });
+  }
+
+  updateSummary();
+  toast('Loaded record');
+}
+
+// Delete entry (admin only)
+function deleteEntry(id){
+  if(!isAdmin){ alert('Only admin can delete'); return; }
+  if(!confirm('Delete this record?')) return;
+  let arr = JSON.parse(localStorage.getItem('konarak_v2') || '[]');
+  arr = arr.filter(x => x.id !== id);
+  localStorage.setItem('konarak_v2', JSON.stringify(arr));
+  renderSaved();
+  toast('Deleted');
+}
+
+// Clear current form (admin)
+function resetAll(){
+  if(!isAdmin){ alert('Only admin can clear'); return; }
+  if(!confirm('Clear all selections and reset checklist?')) return;
+  buildChecklist(); // rebuild resets statuses to default Yes
+  if($('remarks')) $('remarks').value = '';
+  $('site').selectedIndex = 0;
+  $('date').value = new Date().toISOString().slice(0,10);
+  $('inspector').value = '';
+  updateSummary();
+}
+
+// PDF generation (admin). Renders node -> canvas -> multi-page PDF
+async function generatePDF(entry){
+  if(!isAdmin){ alert('Only admin can generate PDF'); return; }
+  if(!entry || !entry.sections) entry = collect();
+
+  const node = document.createElement('div');
+  node.style.width = '800px';
+  node.style.padding = '20px';
+  node.style.fontFamily = 'Inter,Arial,sans-serif';
+  node.style.background = '#fff';
+
+  // header
+  const header = document.createElement('div');
+  header.innerHTML = `<div style="display:flex;align-items:center;gap:12px"><div style="width:64px;height:64px;border-radius:8px;background:#1E3A8A;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800">K</div><div><h2 style="margin:0">Konarak F&B Checklist</h2><div style="color:#6b7280">${escapeHtml(entry.site||'-')} • ${escapeHtml(entry.date||'-')} • Inspector: ${escapeHtml(entry.inspector||'-')}</div></div></div><hr style="margin:12px 0"/>`;
+  node.appendChild(header);
+
+  for(const s in entry.sections){
+    const sec = document.createElement('div');
+    const sh = document.createElement('div'); sh.style.background = '#f3f6ff'; sh.style.padding='8px'; sh.style.borderRadius='6px'; sh.style.fontWeight='700'; sh.style.marginTop='8px';
+    sh.textContent = s.toUpperCase(); sec.appendChild(sh);
+
+    entry.sections[s].forEach(it => {
+      const r = document.createElement('div'); r.style.display='flex'; r.style.justifyContent='space-between'; r.style.padding='8px 4px'; r.style.borderBottom='1px solid #f1f5fb';
+      const l = document.createElement('div'); l.style.maxWidth='78%'; l.textContent = it.item;
+      const rt = document.createElement('div'); rt.style.fontWeight='700'; rt.style.color = (it.status === 'Yes') ? '#0a8a28' : (it.status === 'No' ? '#b91c1c' : '#374151'); rt.textContent = it.status;
+      r.appendChild(l); r.appendChild(rt); sec.appendChild(r);
+    });
+
+    node.appendChild(sec);
+  }
+
+  // remarks/summary
+  const rm = document.createElement('div'); rm.style.marginTop='12px';
+  rm.innerHTML = `<div style="background:#f3f6ff;padding:8px;border-radius:6px;font-weight:700;margin-top:12px">Remarks</div><div style="padding:10px;border-radius:6px;border:1px solid #eef4ff;margin-top:8px">${escapeHtml(entry.remarks||'-')}</div>`;
+  node.appendChild(rm);
+
+  document.body.appendChild(node);
+  const canvas = await html2canvas(node, {scale:2,useCORS:true,allowTaint:true});
+  const imgData = canvas.toDataURL('image/png');
+  const { jsPDF } = window.jspdf;
+  const pdf = new jsPDF('p','mm','a4');
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const pageHeight = pdf.internal.pageSize.getHeight();
+  const imgWidth = pageWidth - 10;
+  const imgHeight = (canvas.height * imgWidth) / canvas.width;
+
+  // Add pages by shifting the image position
+  pdf.addImage(imgData, 'PNG', 5, 0, imgWidth, imgHeight);
+  let heightLeft = imgHeight - pageHeight;
+  let position = -pageHeight;
+  while(heightLeft > -1){
+    pdf.addPage();
+    pdf.addImage(imgData, 'PNG', 5, position, imgWidth, imgHeight);
+    position -= pageHeight;
+    heightLeft -= pageHeight;
+  }
+
+  const name = 'Konarak_Checklist_' + (entry.site || 'site').replace(/\s+/g,'_') + '_' + (entry.date || new Date().toISOString().slice(0,10)) + '.pdf';
+  pdf.save(name);
+  document.body.removeChild(node);
+}
+
+// Simple toast
+function toast(msg){
+  const t = document.createElement('div');
+  t.style.position = 'fixed';
+  t.style.right = '14px';
+  t.style.bottom = '14px';
+  t.style.background = '#111827';
+  t.style.color = '#fff';
+  t.style.padding = '8px 12px';
+  t.style.borderRadius = '8px';
+  t.style.zIndex = 99999;
+  t.innerText = msg;
+  document.body.appendChild(t);
+  setTimeout(()=> t.remove(), 1400);
+}
+
+// Safe escape for HTML
+function escapeHtml(s){
+  if(!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+/* ------- BOOT / LOGIN HANDLERS ------- */
+
+function onLoginAttempt(){
+  const pass = $('pass').value;
+  if(pass === ADMIN_PASS){
+    isAdmin = true;
+    $('loginBox').style.display = 'none';
+    $('controlsRow').style.display = 'flex';
+    $('adminButtons').style.display = 'flex';
+    // add remarks input if not present
+    if(!$('remarks')){
+      const ta = document.createElement('textarea');
+      ta.id = 'remarks'; ta.rows = 4;
+      ta.style.width = '100%'; ta.style.padding = '10px'; ta.style.marginTop = '8px';
+      ta.style.borderRadius = '8px'; ta.style.border = '1px solid #e5e7eb';
+      const label = document.createElement('div');
+      label.className='section-title'; label.textContent='Remarks';
+      document.querySelector('.card').insertBefore(label, $('summary'));
+      document.querySelector('.card').insertBefore(ta, $('summary'));
+    }
+    buildChecklist();
+    renderSaved();
+    toast('Admin mode enabled');
+  } else {
+    // Public: hide admin controls, disable editing
+    isAdmin = false;
+    $('loginBox').style.display = 'none';
+    $('controlsRow').style.display = 'none';
+    $('adminButtons').style.display = 'none';
+    // remove remarks if present (or disable)
+    if(!$('remarks')){
+      const ta = document.createElement('textarea');
+      ta.id = 'remarks';
+      ta.rows = 4;
+      ta.style.width = '100%';
+      ta.style.padding = '10px';
+      ta.style.marginTop = '12px';
+      ta.style.borderRadius = '8px';
+      ta.style.border = '1px solid #eef4ff';
+      ta.disabled = true;
+      document.querySelector('.card').insertBefore(ta, $('summary'));
+    } else {
+      $('remarks').disabled = true;
+    }
+    buildChecklist();
+    renderSaved();
+    toast('Public view (read-only)');
+  }
+}
+
+// Attach login buttons
+document.addEventListener('DOMContentLoaded', function(){
+  $('loginBtn').addEventListener('click', onLoginAttempt);
+  $('guestBtn').addEventListener('click', onLoginAttempt);
+
+  // admin buttons wiring
+  $('saveBtn').addEventListener('click', saveLocal);
+  $('pdfBtn').addEventListener('click', () => generatePDF(collect()));
+  $('clearBtn').addEventListener('click', resetAll);
+
+  // set default date
+  $('date').value = new Date().toISOString().slice(0,10);
+
+  // initial UI hidden until login
+  $('controlsRow').style.display = 'none';
+  $('adminButtons').style.display = 'none';
+});
+</script>
+</body>
+</html>
